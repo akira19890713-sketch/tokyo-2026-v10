@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2026 東京蜜月・Love & Magic</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        window.onerror = function(msg, url, line, col, error) {
+            if (msg.indexOf('ResizeObserver') === -1) {
+                console.error("Error: " + msg + "\nLine: " + line);
+            }
+            return false;
+        };
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'sakura': '#FFD1DC',
+                        'sakura-dark': '#FF9EAA',
+                        'fuji': '#A2D2FF',
+                        'fuji-dark': '#7CB9E8',
+                        'paper': '#FDFBF7',
+                        'stamp': '#E57373',
+                    },
+                    fontFamily: {
+                        'sans': ['"Zen Maru Gothic"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FDFBF7;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(255, 209, 220, 0.4) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(162, 210, 255, 0.4) 0%, transparent 20%),
+                url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.05'/%3E%3C/svg%3E");
+            font-family: 'Zen Maru Gothic', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 90px;
+            user-select: none;
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 20px rgba(162, 210, 255, 0.2);
+            border-radius: 24px;
+        }
+        .banner-container {
+            height: 240px; width: 100%; overflow: hidden; position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); background-color: #eee;
+        }
+        .banner-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, #FDFBF7 5%, rgba(255, 209, 220, 0.3) 40%, rgba(162, 210, 255, 0.2) 100%);
+            mix-blend-mode: lighten;
+        }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        
+        .nav-pill.active {
+            background: linear-gradient(135deg, #FFD1DC 0%, #A2D2FF 100%);
+            color: white; font-weight: 700; box-shadow: 0 4px 10px rgba(255, 158, 170, 0.3); transform: scale(1.05);
+        }
+        .nav-pill { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .loader {
+            border: 3px solid #f3f3f3; border-top: 3px solid #FF9EAA; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* Timeline Specific Styles */
+        .timeline-line {
+            position: absolute;
+            left: 50%;
+            top: 16px;
+            bottom: -24px;
+            width: 2px;
+            border-left: 2px dashed #e5e7eb;
+            transform: translateX(-50%);
+            z-index: 0;
+        }
+        .timeline-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            z-index: 10;
+            position: relative;
+            box-shadow: 0 0 0 4px #fff;
+        }
+    </style>
+</head>
+<body class="text-gray-600">
+
+    <header id="top-anchor" class="banner-container group relative">
+        <img id="banner-img" src="https://content.fun-japan.jp/renewal-prod/cms/articles/content/batchjpg_2025-10-07-12-46-06.jpg" alt="Japan Honeymoon" class="w-full h-full object-cover transition-opacity duration-700">
+        <div class="banner-overlay pointer-events-none"></div>
+        <div class="absolute inset-0 flex items-end justify-center pb-8 pointer-events-none z-10">
+            <h1 class="text-2xl font-bold text-gray-600 drop-shadow-sm tracking-[0.2em] font-sans bg-white/40 backdrop-blur-sm px-4 py-1 rounded-full border border-white/50 text-center leading-relaxed mx-4">TOKYO HONEYMOON</h1>
+        </div>
+    </header>
+
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-xl shadow-sm py-3 px-1 border-b border-white/50">
+        <div class="flex justify-between items-center max-w-lg mx-auto overflow-x-auto hide-scrollbar px-2 gap-2">
+            <button onclick="switchTab('plan')" class="nav-pill active flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-map-location-dot text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">PLAN</span>
+            </button>
+            <button onclick="switchTab('wallet')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-wallet text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">WALLET</span>
+            </button>
+            <button onclick="switchTab('shopping')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-bag-shopping text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">BUY</span>
+            </button>
+            <button onclick="switchTab('photo')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-camera-retro text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">PHOTO</span>
+            </button>
+            <button onclick="switchTab('disney')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-brands fa-fort-awesome text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">DISNEY</span>
+            </button>
+            <button onclick="switchTab('info')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-circle-info text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">INFO</span>
+            </button>
+            <button onclick="switchTab('memo')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-note-sticky text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">MEMO</span>
+            </button>
+             <button onclick="switchTab('list')" class="nav-pill flex-1 py-2 rounded-2xl flex flex-col items-center justify-center min-w-[3.5rem]">
+                <i class="fa-solid fa-clipboard-check text-lg mb-0.5"></i><span class="text-[9px] tracking-wider">LIST</span>
+            </button>
+        </div>
+    </nav>
+
+    <main id="app-content" class="container mx-auto px-4 mt-6 max-w-lg min-h-screen pb-24"></main>
+
+    <button onclick="scrollToTop()" class="fixed bottom-24 right-5 w-12 h-12 bg-white/90 backdrop-blur rounded-full shadow-lg flex items-center justify-center text-sakura-dark border border-sakura z-40 transition-transform active:scale-90 hover:shadow-xl">
+        <i class="fa-solid fa-arrow-up"></i>
+    </button>
+
+    <div id="modal-overlay" class="fixed inset-0 bg-sakura/10 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-card w-full max-w-sm p-6 relative animate-fade-in max-h-[90vh] overflow-y-auto hide-scrollbar shadow-2xl bg-white">
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-300 hover:text-gray-500 z-10 w-8 h-8 flex items-center justify-center"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs p-6 rounded-3xl shadow-2xl animate-fade-in text-center border-2 border-white">
+            <div class="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-400 text-2xl shadow-inner"><i class="fa-solid fa-trash-can"></i></div>
+            <h3 class="text-lg font-bold text-gray-800 mb-2">確定要刪除嗎？</h3>
+            <div class="flex gap-3">
+                <button onclick="closeConfirm(false)" class="flex-1 py-3 bg-gray-50 text-gray-500 rounded-2xl font-bold hover:bg-gray-100">取消</button>
+                <button id="confirm-btn-ok" class="flex-1 py-3 bg-red-400 text-white rounded-2xl font-bold shadow-md hover:bg-red-500">刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="input-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs p-6 rounded-2xl shadow-2xl animate-fade-in">
+            <h3 id="input-title" class="text-lg font-bold text-gray-800 mb-4 text-center">輸入內容</h3>
+            <input id="input-value" type="text" class="w-full border border-gray-300 p-3 rounded-xl mb-6 focus:outline-none focus:border-sakura text-gray-700">
+            <div class="flex gap-3">
+                <button onclick="closeInput(false)" class="flex-1 py-2 bg-gray-100 text-gray-600 rounded-xl font-bold">取消</button>
+                <button id="input-btn-save" class="flex-1 py-2 bg-sakura text-white rounded-xl font-bold shadow-md">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="img-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-[60] hidden flex items-center justify-center p-4" onclick="closeImgModal()">
+        <img id="preview-img" src="" class="max-w-full max-h-[90vh] rounded-lg shadow-2xl border-4 border-white/10">
+    </div>
+
+    <script>
+        // --- Constants ---
+        const DISNEY_LAND_AREAS = ["世界市集", "探險樂園", "西部樂園", "動物天地", "夢幻樂園", "卡通城", "明日樂園"];
+        const DISNEY_SEA_AREAS = ["地中海港灣", "美國海濱", "發現港", "失落河三角洲", "夢幻泉鄉", "阿拉伯海岸", "美人魚礁湖", "神秘島"];
+        const DISNEY_TYPES = { 'facility': '設施', 'food': '飲食', 'show': '表演秀', 'parade': '遊行', 'shop': '商店', 'other': '其他' };
+        const LOCATIONS = { "tokyo": { lat: 35.6895, lon: 139.6917, name: "東京市區" }, "urayasu": { lat: 35.6531, lon: 139.8978, name: "迪士尼" }, "fuji": { lat: 35.4988, lon: 138.7698, name: "河口湖" }, "kawagoe": { lat: 35.9251, lon: 139.4858, name: "川越" }, "shinjuku": { lat: 35.6938, lon: 139.7034, name: "新宿" }, "shibuya": { lat: 35.6580, lon: 139.7016, name: "澀谷" } };
+
+        // --- Firebase Config ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAzExuvU6FjiNsQ4a26IiV5MX4Ge3W1CFw",
+            authDomain: "tokyo-801f0.firebaseapp.com",
+            databaseURL: "https://tokyo-801f0-default-rtdb.firebaseio.com",
+            projectId: "tokyo-801f0",
+            storageBucket: "tokyo-801f0.firebasestorage.app",
+            messagingSenderId: "627481857066",
+            appId: "1:627481857066:web:ee23e8534387d63469c753",
+            measurementId: "G-9MBDZ41EKC"
+        };
+
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- Variables ---
+        let appData = { plan: [], wallet: { rate: 0.22, expenses: [] }, shopping: [], checklist: [], photos: [], memo: "" };
+        let weatherData = {};
+        let currentTab = 'plan';
+        let currentDayIndex = 0;
+        let currentDisneyDayIdx = 0; // 0=1/12, 1=1/13, 2=1/14
+        let confirmCallback = null;
+        let inputCallback = null;
+
+        // --- Core Data Logic (With Null Checks) ---
+        db.ref('honeymoon_data').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) appData = data;
+            
+            // ★★★ Fix for "undefined" errors ★★★
+            if (!appData.plan) appData.plan = [];
+            // Ensure 12 days exist if empty
+            if (appData.plan.length === 0) {
+               // Initial seed if empty (simplified)
+               const dates = ["2026-01-12","2026-01-13","2026-01-14","2026-01-15","2026-01-16","2026-01-17","2026-01-18","2026-01-19","2026-01-20","2026-01-21","2026-01-22","2026-01-23"];
+               const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun","Mon","Tue","Wed","Thu","Fri"];
+               dates.forEach((d,i) => appData.plan.push({date:d, day:days[i], title:"Day "+(i+1), events:[]}));
+            }
+
+            appData.plan.forEach((day, dIdx) => {
+                if(!day.events) day.events = [];
+                day.events.forEach((evt, eIdx) => {
+                    if (!evt.id) evt.id = `evt_${dIdx}_${eIdx}_${Date.now()}`;
+                });
+            });
+
+            if (!appData.wallet) appData.wallet = { rate: 0.22, rateMode: 'custom', expenses: [] };
+            if (!appData.wallet.expenses) appData.wallet.expenses = []; // Fix for reduce error
+            if (!appData.shopping) appData.shopping = [];
+            if (!appData.checklist) appData.checklist = [];
+            if (!appData.photos) appData.photos = [];
+
+            try { switchTab(currentTab, true); } catch (e) { console.error(e); }
+        });
+
+        function saveData() { db.ref('honeymoon_data').set(appData).catch(console.error); }
+
+        function switchTab(tab, isRefresh = false) {
+            currentTab = tab;
+            document.querySelectorAll('.nav-pill').forEach(el => {
+                el.classList.remove('active');
+                if (el.getAttribute('onclick').includes(`'${tab}'`)) el.classList.add('active');
+            });
+            if(!isRefresh) window.scrollTo(0,0);
+            
+            const container = document.getElementById('app-content');
+            if(!isRefresh) container.innerHTML = '<div class="flex justify-center py-10"><div class="loader"></div></div>';
+
+            setTimeout(() => {
+                if (tab === 'plan') renderPlan(container);
+                else if (tab === 'disney') renderDisney(container);
+                else if (tab === 'wallet') renderWallet(container);
+                else if (tab === 'shopping') renderShopping(container);
+                else if (tab === 'list') renderList(container);
+                else if (tab === 'info') renderInfo(container);
+                else if (tab === 'memo') renderMemo(container);
+                else if (tab === 'photo') renderPhoto(container);
+            }, 50);
+        }
+
+        // --- 1. PLAN (Original Card Style) ---
+        function renderPlan(c) {
+            const day = appData.plan[currentDayIndex];
+            let dateHtml = `<div class="flex overflow-x-auto hide-scrollbar gap-2 mb-4 px-1 sticky top-0 bg-white/80 backdrop-blur z-30 py-2">`;
+            appData.plan.forEach((d, idx) => {
+                dateHtml += `<button onclick="setDay(${idx})" class="flex-shrink-0 w-14 h-16 rounded-xl border flex flex-col items-center justify-center transition-all ${idx===currentDayIndex ? 'bg-sakura text-white border-sakura scale-105 shadow-md' : 'bg-white text-gray-400 border-gray-100'}"><span class="text-[10px] font-bold uppercase">${d.day}</span><span class="text-xl font-bold font-sans">${d.date.split('-')[2]}</span></button>`;
+            });
+            dateHtml += `</div>`;
+
+            const locKey = day.weatherLoc || 'tokyo';
+            const w = weatherData[locKey] || { icon: 'fa-sun', temp: '--', feel: '--', prob: '--' };
+            let weatherHtml = `<div class="glass-card p-4 mb-4 flex justify-between animate-fade-in bg-gradient-to-r from-blue-50 to-white border-l-4 border-fuji"><div class="flex items-center gap-4"><div class="text-3xl text-fuji-dark"><i class="fa-solid ${w.icon}"></i></div><div><div class="font-bold text-gray-700 text-lg">${w.temp}</div><div class="text-xs text-gray-400">${w.feel} · 降雨 ${w.prob}</div></div></div><div class="text-right"><div class="text-xs font-bold text-gray-400 bg-white px-2 py-1 rounded shadow-sm mb-1">${day.title}</div><button onclick="refreshWeather('${locKey}')" class="text-fuji text-xs"><i class="fa-solid fa-rotate-right"></i> 更新</button></div></div>`;
+
+            let listHtml = `<div class="space-y-4 pb-20">`;
+            (day.events || []).forEach((evt, eIdx) => {
+                listHtml += `
+                    <div class="relative flex gap-3 group" onclick="editEvent(${currentDayIndex}, ${eIdx})">
+                        <div class="flex flex-col items-center gap-1 pt-1"><div class="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center text-white z-10"><i class="fa-solid fa-location-dot text-xs"></i></div><div class="w-0.5 flex-grow bg-gray-100"></div></div>
+                        <div class="glass-card flex-grow p-3 relative active:scale-[0.98] transition-transform">
+                            <div class="flex justify-between items-start mb-1"><span class="font-bold text-sakura-dark font-mono bg-sakura/10 px-1 rounded text-sm">${evt.time}</span></div>
+                            <h3 class="font-bold text-gray-700">${evt.title}</h3>
+                            <div class="text-xs text-gray-500 mt-1">${evt.loc || ''}</div>
+                            <p class="text-sm text-gray-600 mt-1 whitespace-pre-wrap">${evt.desc || ''}</p>
+                        </div>
+                    </div>`;
+            });
+            listHtml += `</div><button onclick="addEvent(${currentDayIndex})" class="fixed bottom-24 right-5 w-12 h-12 bg-sakura text-white rounded-full shadow-lg flex items-center justify-center z-40 border border-white"><i class="fa-solid fa-plus"></i></button>`;
+            c.innerHTML = dateHtml + weatherHtml + listHtml;
+        }
+
+        // --- 2. DISNEY (Vertical Dotted Timeline) ---
+        function renderDisney(c) {
+            const disneyIndices = [0, 1, 2]; // 1/12, 1/13, 1/14
+            let dateHtml = `<div class="flex justify-center gap-2 mb-6 px-1 sticky top-0 bg-white/90 backdrop-blur z-30 py-3 shadow-sm">`;
+            disneyIndices.forEach(idx => {
+                const d = appData.plan[idx];
+                const isActive = idx === currentDisneyDayIdx;
+                dateHtml += `<button onclick="setDisneyDay(${idx})" class="flex-1 max-w-[100px] h-12 rounded-full border flex items-center justify-center gap-2 transition-all ${isActive ? 'bg-sakura text-white border-sakura shadow-md' : 'bg-white text-gray-400 border-gray-100'}"><span class="text-xs font-bold">${d.date.slice(5)}</span><span class="text-[10px]">${idx===2?'Sea':'Land'}</span></button>`;
+            });
+            dateHtml += `</div>`;
+
+            const day = appData.plan[currentDisneyDayIdx];
+            let timelineHtml = `<div class="relative pb-24 px-2">`;
+            
+            if (!day.events || day.events.length === 0) {
+                timelineHtml += `<div class="text-center text-gray-400 mt-10">尚無行程，點擊右下角新增</div>`;
+            } else {
+                // Sort by time
+                const sortedEvents = [...day.events].sort((a,b) => a.time.localeCompare(b.time));
+                sortedEvents.forEach((evt) => {
+                    // Find original index for editing
+                    const realIdx = day.events.findIndex(e => e.id === evt.id);
+                    
+                    // Dot Color
+                    let dotColor = 'bg-gray-300';
+                    if(evt.type === 'facility') dotColor = 'bg-blue-400';
+                    if(evt.type === 'food') dotColor = 'bg-orange-400';
+                    if(evt.type === 'show') dotColor = 'bg-purple-400';
+                    if(evt.type === 'parade') dotColor = 'bg-pink-400';
+                    if(evt.type === 'shop') dotColor = 'bg-yellow-400';
+
+                    timelineHtml += `
+                        <div class="flex gap-3 mb-4 relative" onclick="editDisneyEvent(${currentDisneyDayIdx}, ${realIdx})">
+                            <div class="w-12 text-right pt-2 text-xs font-mono text-gray-500 flex-shrink-0">
+                                <div>${evt.time}</div>
+                                <div class="text-[9px] opacity-50">${evt.endTime || ''}</div>
+                            </div>
+                            
+                            <div class="relative flex flex-col items-center w-4 flex-shrink-0">
+                                <div class="w-3 h-3 rounded-full ${dotColor} z-10 border-2 border-white shadow-sm mt-2"></div>
+                                <div class="w-0.5 border-l-2 border-dotted border-gray-200 absolute top-4 bottom-[-16px]"></div>
+                            </div>
+
+                            <div class="glass-card flex-1 p-3 bg-white/80 active:scale-[0.99] transition-transform">
+                                ${evt.img ? `<div class="w-full h-24 bg-cover bg-center rounded-lg mb-2" style="background-image:url('${evt.img}')"></div>` : ''}
+                                <div class="flex justify-between items-start">
+                                    <h3 class="font-bold text-gray-700 text-sm">${evt.title}</h3>
+                                    ${evt.type ? `<span class="text-[9px] px-1.5 py-0.5 bg-gray-100 rounded text-gray-500">${DISNEY_TYPES[evt.type]||'其他'}</span>` : ''}
+                                </div>
+                                ${evt.loc ? `<div class="text-[10px] text-gray-400 mt-1"><i class="fa-solid fa-location-dot"></i> ${evt.loc}</div>` : ''}
+                                ${evt.desc ? `<p class="text-xs text-gray-600 mt-2 whitespace-pre-wrap">${evt.desc}</p>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            timelineHtml += `</div><button onclick="addDisneyEvent(${currentDisneyDayIdx})" class="fixed bottom-24 right-5 w-14 h-14 bg-sakura text-white rounded-full shadow-lg flex items-center justify-center z-40 border-4 border-white hover:scale-110 transition-transform"><i class="fa-solid fa-plus text-2xl"></i></button>`;
+            
+            c.innerHTML = dateHtml + timelineHtml;
+        }
+
+        // --- 3. WALLET (Fix: Added Null Check) ---
+        function renderWallet(c) {
+            const e = appData.wallet.expenses || []; // Force array
+            const t = e.reduce((s, i) => s + Number(i.amount), 0);
+            const rate = appData.wallet.rate || 0.22;
+            
+            c.innerHTML = `
+                <div class="animate-fade-in space-y-4">
+                    <div class="glass-card p-5 bg-gradient-to-br from-white to-fuji/20">
+                        <div class="flex justify-between mb-2"><h3 class="text-xs font-bold text-gray-400">TOTAL COST</h3><div class="text-right flex items-center gap-1"><span class="text-[10px]">匯率</span><input type="number" step="0.001" value="${rate}" onchange="updateRate(this.value)" class="w-12 bg-transparent border-b text-center text-xs"></div></div>
+                        <div class="text-3xl font-bold text-gray-700">¥${t.toLocaleString()}</div>
+                        <div class="text-sm text-gray-500 mt-1">≈ NT$${Math.round(t*rate).toLocaleString()}</div>
+                    </div>
+                    <button onclick="openExpenseModal()" class="w-full py-3 bg-fuji text-white rounded-xl shadow-md font-bold">記一筆</button>
+                    <div class="space-y-3 pb-20">
+                        ${e.slice().reverse().map((i, x) => `
+                            <div class="glass-card p-3 flex gap-3 items-center" onclick="editExpense(${e.length-1-x})">
+                                <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-400"><i class="fa-solid fa-receipt"></i></div>
+                                <div class="flex-1"><div class="font-bold text-gray-700">${i.name}</div><div class="text-xs text-gray-400">${i.date}</div></div>
+                                <div class="font-bold font-mono">¥${Number(i.amount).toLocaleString()}</div>
+                                <button onclick="event.stopPropagation(); deleteExpense(${e.length-1-x})" class="text-gray-300 ml-2"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+        }
+
+        // --- 4. PHOTO, INFO, MEMO (Original V7) ---
+        function renderPhoto(c){let h='<div class="animate-fade-in space-y-6 pb-20">';appData.photos.forEach((i,x)=>{const done=!!i.userImg;h+=`<div class="glass-card p-4 relative overflow-hidden">${done?`<div class="stamp-mark"><div>達成</div></div>`:''}<div class="flex justify-between mb-3"><h3 class="font-bold text-gray-700">${i.name}</h3><div><button onclick="editPhotoLoc(${x})" class="text-gray-300 mr-2"><i class="fa-solid fa-pen"></i></button><button onclick="deletePhotoLoc(${x})" class="text-red-300"><i class="fa-solid fa-trash"></i></button></div></div><div class="grid grid-cols-2 gap-3"><div><div class="text-[10px] text-gray-400 text-center">示範</div>${i.demo?`<div class="aspect-square bg-gray-100 rounded-xl bg-cover bg-center" style="background-image:url('${i.demo}')"></div>`:`<div class="aspect-square bg-gray-50 flex items-center justify-center"><i class="fa-solid fa-image text-gray-300"></i></div>`}</div><div><div class="text-[10px] text-gray-400 text-center">我的</div>${i.userImg?`<div class="aspect-square bg-gray-100 rounded-xl bg-cover bg-center" style="background-image:url('${i.userImg}')" onclick="viewImage('${i.userImg}')"></div>`:`<label class="aspect-square bg-sakura/10 rounded-xl flex items-center justify-center border-2 border-dashed border-sakura cursor-pointer"><input type="file" class="hidden" accept="image/*" onchange="uploadPhoto('user',${x},this)"><i class="fa-solid fa-camera text-sakura"></i></label>`}</div></div></div>`});h+=`<button onclick="addPhotoLoc()" class="w-full py-3 bg-sakura text-white rounded-xl shadow-md font-bold">新增打卡點</button></div>`;c.innerHTML=h;}
+        function renderInfo(c){let wCards=Object.keys(LOCATIONS).map(k=>{const l=LOCATIONS[k],w=weatherData[k]||{icon:'fa-sun',temp:'--',feel:'--',prob:'--'};return `<div class="bg-white p-3 rounded-xl shadow-sm flex justify-between"><div class="flex gap-3"><div class="text-2xl text-fuji-dark w-8 text-center"><i class="fa-solid ${w.icon}"></i></div><div><div class="font-bold text-gray-700 text-sm">${l.name}</div><div class="text-xs text-gray-400">${w.temp}</div></div></div><div class="text-right text-xs"><div class="text-blue-400"><i class="fa-solid fa-umbrella"></i> ${w.prob}</div></div></div>`}).join('');c.innerHTML=`<div class="animate-fade-in space-y-6 pb-20"><div class="glass-card p-5 bg-gradient-to-b from-blue-50 to-white mb-6"><div class="flex justify-between items-center mb-4"><h3 class="font-bold text-gray-700 text-center">各地天氣概況</h3><button onclick="refreshAllWeather()" class="text-xs bg-white border px-3 py-1 rounded-full"><i class="fa-solid fa-rotate-right"></i></button></div><div class="space-y-3">${wCards}</div></div><div class="glass-card p-5 border-l-4 border-red-400"><h3 class="font-bold text-gray-700 mb-4">緊急電話</h3><div class="grid grid-cols-2 gap-4 text-center"><a href="tel:110" class="bg-red-50 p-3 rounded-xl"><div class="text-xs text-gray-500">警察</div><div class="text-xl font-bold text-red-500">110</div></a><a href="tel:119" class="bg-red-50 p-3 rounded-xl"><div class="text-xs text-gray-500">救護</div><div class="text-xl font-bold text-red-500">119</div></a></div></div></div>`;}
+        function renderMemo(c){c.innerHTML=`<div class="animate-fade-in pb-20"><div class="glass-card p-5 h-[70vh] flex flex-col"><h3 class="text-lg font-bold text-gray-700 mb-4"><i class="fa-solid fa-note-sticky text-fuji-dark"></i> 隨手筆記</h3><textarea class="flex-grow w-full p-4 rounded-xl bg-paper border border-gray-200 focus:outline-none focus:border-sakura text-sm leading-relaxed resize-none" oninput="saveMemo(this.value)">${appData.memo}</textarea></div></div>`;}
+        function renderList(c){let h='<div class="animate-fade-in space-y-6 pb-20"><div class="glass-card p-5"><div class="flex justify-between items-center mb-4"><h3 class="text-lg font-bold text-gray-700">行李清單</h3><button onclick="addListItem()" class="text-xs bg-sakura/20 text-sakura-dark px-2 py-1 rounded-lg"><i class="fa-solid fa-plus"></i></button></div><div class="space-y-2">';appData.checklist.forEach((i,x)=>{h+=`<div class="flex items-center gap-3"><input type="checkbox" ${i.done?'checked':''} onchange="toggleCheck(${x})" class="w-5 h-5 text-sakura"><span class="${i.done?'text-gray-400 line-through':'text-gray-700'} text-sm flex-1">${i.text}</span><button onclick="deleteListItem(${x})" class="text-gray-300 hover:text-red-400"><i class="fa-solid fa-trash text-xs"></i></button></div>`});h+='</div></div></div>';c.innerHTML=h;}
+        function renderShopping(c){const s=appData.shopping;let h='<div class="grid grid-cols-2 gap-3 pb-20 animate-fade-in">';s.forEach(i=>{h+=`<div class="glass-card overflow-hidden group relative ${i.bought?'opacity-60 grayscale':''}"><button onclick="toggleBought('${i.id}')" class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full ${i.bought?'bg-sakura text-white':'bg-white/90 text-gray-300'} shadow-sm flex items-center justify-center"><i class="fa-solid fa-check"></i></button><button onclick="deleteShopItem('${i.id}')" class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-white/90 text-red-300 shadow-sm flex items-center justify-center"><i class="fa-solid fa-trash"></i></button><div class="h-32 bg-gray-100 relative">${i.img?`<img src="${i.img}" class="w-full h-full object-cover">`:`<div class="w-full h-full flex items-center justify-center text-gray-300"><i class="fa-solid fa-image text-2xl"></i></div>`}</div><div class="p-3"><h3 class="font-bold text-gray-700 truncate text-sm">${i.name}</h3><p class="text-xs text-gray-400 truncate"><i class="fa-solid fa-location-dot"></i> ${i.loc}</p></div></div>`});h+=`<button onclick="openShopModal()" class="glass-card flex flex-col items-center justify-center h-48 border-2 border-dashed border-gray-300 text-gray-400"><i class="fa-solid fa-plus text-2xl mb-2"></i><span class="text-xs">新增商品</span></button></div>`;c.innerHTML=h;}
+
+        // --- Helpers ---
+        function setDay(idx) { currentDayIndex = idx; renderPlan(document.getElementById('app-content')); }
+        function setDisneyDay(idx) { currentDisneyDayIdx = idx; renderDisney(document.getElementById('app-content')); }
+        function refreshWeather(loc) { fetchWeatherData(loc).then(() => { if(currentTab==='plan') renderPlan(document.getElementById('app-content')); }); }
+        function showConfirm(m,c){document.getElementById('confirm-msg').innerText=m;confirmCallback=c;document.getElementById('confirm-modal').classList.remove('hidden');}
+        function closeConfirm(r){document.getElementById('confirm-modal').classList.add('hidden');if(r&&confirmCallback)confirmCallback();confirmCallback=null;}
+        document.getElementById('confirm-btn-ok').onclick=()=>closeConfirm(true);
+        function showInput(t,v,c){document.getElementById('input-title').innerText=t;document.getElementById('input-value').value=v;inputCallback=c;document.getElementById('input-modal').classList.remove('hidden');}
+        function closeInput(s){const v=document.getElementById('input-value').value;document.getElementById('input-modal').classList.add('hidden');if(s&&inputCallback)inputCallback(v);}
+        document.getElementById('input-btn-save').onclick=()=>closeInput(true);
+        function showModal(h){document.getElementById('modal-content').innerHTML=h;document.getElementById('modal-overlay').classList.remove('hidden');}
+        function closeModal(){document.getElementById('modal-overlay').classList.add('hidden');}
+        function viewImage(src){document.getElementById('preview-img').src=src;document.getElementById('img-modal').classList.remove('hidden');}
+        function closeImgModal(){document.getElementById('img-modal').classList.add('hidden');}
+        function processImage(f,c){const r=new FileReader();r.onload=e=>{const i=new Image();i.onload=()=>{const cv=document.createElement('canvas');const s=800/i.width;cv.width=800;cv.height=i.height*s;cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);c(cv.toDataURL('image/jpeg',0.7))};i.src=e.target.result};r.readAsDataURL(f);}
+        function scrollToTop(){window.scrollTo({top:0,behavior:'smooth'});}
+
+        // --- Event Handlers (Shared) ---
+        window.addEvent = function(dayIdx) {
+            showModal(`
+                <h3 class="font-bold mb-3 text-center">新增行程</h3>
+                <div class="space-y-3">
+                    <input id="nTime" type="time" value="10:00" class="w-full border p-2 rounded-xl">
+                    <input id="nTitle" placeholder="標題" class="w-full border p-2 rounded-xl">
+                    <input id="nLoc" placeholder="地點" class="w-full border p-2 rounded-xl">
+                    <textarea id="nDesc" placeholder="備註" class="w-full border p-2 rounded-xl" rows="3"></textarea>
+                    <button onclick="saveNewEvent(${dayIdx})" class="w-full bg-sakura text-white py-2 rounded-xl font-bold shadow-md">新增</button>
+                </div>`);
+        };
+        window.saveNewEvent = function(dayIdx) {
+            const t = document.getElementById('nTime').value, ti = document.getElementById('nTitle').value;
+            if(ti) { 
+                appData.plan[dayIdx].events.push({ id:'evt_'+Date.now(), time:t, title:ti, loc:document.getElementById('nLoc').value, desc:document.getElementById('nDesc').value });
+                appData.plan[dayIdx].events.sort((a,b)=>a.time.localeCompare(b.time));
+                saveData(); closeModal(); if(currentTab==='plan') renderPlan(document.getElementById('app-content'));
+            }
+        };
+        window.editEvent = function(dayIdx, evtIdx) {
+            const evt = appData.plan[dayIdx].events[evtIdx];
+            showModal(`
+                <h3 class="font-bold mb-3 text-center">編輯行程</h3>
+                <div class="space-y-3">
+                    <input id="eTime" type="time" value="${evt.time}" class="w-full border p-2 rounded-xl">
+                    <input id="eTitle" value="${evt.title}" class="w-full border p-2 rounded-xl">
+                    <input id="eLoc" value="${evt.loc||''}" class="w-full border p-2 rounded-xl">
+                    <textarea id="eDesc" class="w-full border p-2 rounded-xl" rows="3">${evt.desc||''}</textarea>
+                    <div class="flex gap-2"><button onclick="deleteEvent(${dayIdx}, ${evtIdx})" class="p-2 bg-gray-100 rounded text-red-500"><i class="fa-solid fa-trash"></i></button><button onclick="saveEditEvent(${dayIdx}, ${evtIdx})" class="flex-1 bg-fuji text-white rounded font-bold">儲存</button></div>
+                </div>`);
+        };
+        window.saveEditEvent = function(dIdx, eIdx) {
+            const evt = appData.plan[dIdx].events[eIdx];
+            evt.time = document.getElementById('eTime').value;
+            evt.title = document.getElementById('eTitle').value;
+            evt.loc = document.getElementById('eLoc').value;
+            evt.desc = document.getElementById('eDesc').value;
+            saveData(); closeModal(); if(currentTab==='plan') renderPlan(document.getElementById('app-content'));
+        };
+        window.deleteEvent = function(dIdx, eIdx) {
+            showConfirm("刪除此行程？", () => { appData.plan[dIdx].events.splice(eIdx, 1); saveData(); closeModal(); if(currentTab==='plan') renderPlan(document.getElementById('app-content')); });
+        };
+
+        // --- Disney Handlers ---
+        function getAreaOptions(dayIdx) { const areas = (dayIdx === 2) ? DISNEY_SEA_AREAS : DISNEY_LAND_AREAS; return areas.map(a => `<option value="${a}">${a}</option>`).join(''); }
+        function getTypeOptions() { return Object.entries(DISNEY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); }
+        
+        window.addDisneyEvent = function(dayIdx) {
+            showModal(`
+                <h3 class="font-bold mb-3 text-center text-sakura-dark">迪士尼行程</h3>
+                <div class="space-y-3 max-h-[70vh] overflow-y-auto p-1">
+                    <div class="flex gap-2">
+                        <div class="flex-1"><label class="text-[10px] text-gray-400">開始</label><input id="dTime" type="time" value="10:00" class="w-full border p-2 rounded-xl bg-gray-50"></div>
+                        <div class="flex-1"><label class="text-[10px] text-gray-400">時長(分)</label><input id="dDuration" type="number" value="30" class="w-full border p-2 rounded-xl bg-gray-50" oninput="calcEndTime()"></div>
+                    </div>
+                    <div class="text-right text-[10px] text-gray-400">預計結束: <span id="dEndTimeDisplay">10:30</span></div>
+                    <input id="dTitle" placeholder="名稱 (例: 美女與野獸)" class="w-full border p-2 rounded-xl font-bold">
+                    <div class="grid grid-cols-2 gap-2"><select id="dType" class="w-full border p-2 rounded-xl bg-white text-sm">${getTypeOptions()}</select><select id="dLoc" class="w-full border p-2 rounded-xl bg-white text-sm"><option value="">選擇區域</option>${getAreaOptions(dayIdx)}</select></div>
+                    <textarea id="dDesc" placeholder="備註..." class="w-full border p-2 rounded-xl text-sm" rows="2"></textarea>
+                    <label class="block w-full border-2 border-dashed border-sakura/30 bg-sakura/5 p-3 text-center rounded-xl cursor-pointer"><i class="fa-solid fa-camera text-sakura-dark"></i> <span class="text-xs text-gray-500">上傳照片</span><input type="file" id="dFile" class="hidden" accept="image/*"></label>
+                    <button onclick="saveDisneyNew(${dayIdx})" class="w-full bg-sakura text-white py-3 rounded-xl font-bold shadow-md">新增</button>
+                </div>`);
+        };
+        window.calcEndTime = function() {
+            const t = document.getElementById('dTime').value;
+            const dur = parseInt(document.getElementById('dDuration').value) || 0;
+            if(!t) return;
+            const [h,m] = t.split(':').map(Number);
+            const total = h*60 + m + dur;
+            const eh = Math.floor(total/60)%24, em = total%60;
+            document.getElementById('dEndTimeDisplay').innerText = `${eh.toString().padStart(2,'0')}:${em.toString().padStart(2,'0')}`;
+        }
+        window.saveDisneyNew = function(dayIdx) {
+            const t = document.getElementById('dTime').value, dur = parseInt(document.getElementById('dDuration').value) || 30, title = document.getElementById('dTitle').value, f = document.getElementById('dFile').files[0];
+            if(title && t) {
+                const save = (img) => {
+                    const [h, m] = t.split(':').map(Number);
+                    const totalMin = h * 60 + m + dur;
+                    const et = `${(Math.floor(totalMin / 60) % 24).toString().padStart(2,'0')}:${(totalMin % 60).toString().padStart(2,'0')}`;
+                    appData.plan[dayIdx].events.push({ id: 'evt_disney_' + Date.now(), time: t, endTime: et, title: title, type: document.getElementById('dType').value, loc: document.getElementById('dLoc').value, desc: document.getElementById('dDesc').value, img: img });
+                    appData.plan[dayIdx].events.sort((a,b)=>a.time.localeCompare(b.time));
+                    saveData(); closeModal(); renderDisney(document.getElementById('app-content'));
+                };
+                if(f) processImage(f, save); else save(null);
+            }
+        };
+        window.editDisneyEvent = function(dayIdx, evtIdx) {
+            const evt = appData.plan[dayIdx].events[evtIdx];
+            const [sH, sM] = evt.time.split(':').map(Number);
+            let [eH, eM] = (evt.endTime || "00:00").split(':').map(Number);
+            if(eH < sH) eH += 24;
+            const duration = (eH*60 + eM) - (sH*60 + sM);
+            let typeOpts = ''; for(const [k,v] of Object.entries(DISNEY_TYPES)) { typeOpts += `<option value="${k}" ${evt.type===k?'selected':''}>${v}</option>`; }
+            let areaOpts = `<option value="">區域</option>`; const areas = (dayIdx === 2) ? DISNEY_SEA_AREAS : DISNEY_LAND_AREAS; areas.forEach(a => areaOpts += `<option value="${a}" ${evt.loc===a?'selected':''}>${a}</option>`);
+
+            showModal(`
+                <div class="text-center mb-4"><h3 class="font-bold text-gray-700">詳細資料</h3></div>
+                <div class="space-y-3 max-h-[75vh] overflow-y-auto hide-scrollbar p-1">
+                    ${evt.img ? `<div class="w-full h-40 bg-cover bg-center rounded-xl mb-2 shadow-sm" style="background-image:url('${evt.img}')"></div>` : ''}
+                    <div class="flex gap-2"><div class="flex-1"><label class="text-[10px] text-gray-400">開始</label><input id="dTime" type="time" value="${evt.time}" class="w-full border p-2 rounded-xl bg-gray-50"></div><div class="flex-1"><label class="text-[10px] text-gray-400">時長(分)</label><input id="dDuration" type="number" value="${duration}" class="w-full border p-2 rounded-xl bg-gray-50" oninput="calcEndTime()"></div></div>
+                    <div class="text-right text-[10px] text-gray-400">預計結束: <span id="dEndTimeDisplay">${evt.endTime}</span></div>
+                    <div><label class="text-[10px] text-gray-400">名稱</label><input id="dTitle" value="${evt.title}" class="w-full border p-2 rounded-xl font-bold text-gray-700"></div>
+                    <div class="grid grid-cols-2 gap-2"><div><label class="text-[10px] text-gray-400">類型</label><select id="dType" class="w-full border p-2 rounded-xl bg-white text-sm">${typeOpts}</select></div><div><label class="text-[10px] text-gray-400">區域</label><select id="dLoc" class="w-full border p-2 rounded-xl bg-white text-sm">${areaOpts}</select></div></div>
+                    <div><label class="text-[10px] text-gray-400">備註</label><textarea id="dDesc" class="w-full border p-2 rounded-xl text-sm" rows="3">${evt.desc||''}</textarea></div>
+                    <label class="block w-full border-2 border-dashed border-sakura/30 bg-sakura/5 p-3 text-center rounded-xl cursor-pointer hover:bg-sakura/10"><i class="fa-solid fa-camera text-sakura-dark"></i> <span class="text-xs text-gray-500">更換照片</span><input type="file" id="dFile" class="hidden" accept="image/*"></label>
+                </div>
+                <div class="flex gap-2 mt-4 pt-4 border-t border-gray-100">
+                    <button onclick="deleteDisneyEvent(${dayIdx}, ${evtIdx})" class="w-12 h-12 flex items-center justify-center bg-gray-100 text-gray-400 rounded-xl hover:text-red-500 hover:bg-red-50"><i class="fa-solid fa-trash"></i></button>
+                    <button onclick="saveDisneyEdit(${dayIdx}, ${evtIdx})" class="flex-1 bg-gradient-to-r from-sakura to-sakura-dark text-white rounded-xl font-bold shadow-md"><i class="fa-solid fa-pen"></i> 儲存變更</button>
+                </div>
+            `);
+        };
+        window.saveDisneyEdit = function(dayIdx, evtIdx) {
+            const t = document.getElementById('dTime').value, dur = parseInt(document.getElementById('dDuration').value) || 30, title = document.getElementById('dTitle').value, f = document.getElementById('dFile').files[0];
+            if(title) {
+                const save = (img) => {
+                    const [h, m] = t.split(':').map(Number);
+                    const totalMin = h * 60 + m + dur;
+                    const et = `${(Math.floor(totalMin / 60) % 24).toString().padStart(2,'0')}:${(totalMin % 60).toString().padStart(2,'0')}`;
+                    const evt = appData.plan[dayIdx].events[evtIdx];
+                    evt.time = t; evt.endTime = et; evt.title = title; evt.type = document.getElementById('dType').value; evt.loc = document.getElementById('dLoc').value; evt.desc = document.getElementById('dDesc').value;
+                    if(img) evt.img = img;
+                    appData.plan[dayIdx].events.sort((a,b)=>a.time.localeCompare(b.time));
+                    saveData(); closeModal(); renderDisney(document.getElementById('app-content'));
+                };
+                if(f) processImage(f, save); else save(null);
+            }
+        };
+        window.deleteDisneyEvent = function(d, e) { showConfirm("刪除？", () => { appData.plan[d].events.splice(e, 1); saveData(); renderDisney(document.getElementById('app-content')); }); };
+
+        // --- Other Logic ---
+        window.updateRate=(v)=>{appData.wallet.rate=v;saveData();};
+        window.openExpenseModal=(i,a='')=>{const e=appData.wallet.expenses||[],d=i!==null?e[i]:{date:new Date().toISOString().split('T')[0],name:'',amount:a};showModal(`<h3 class="font-bold mb-3">${i!==null?'編輯':'記帳'}</h3><input id="exDate" type="date" value="${d.date}" class="w-full border p-2 mb-2 rounded"><input id="exName" value="${d.name}" placeholder="項目" class="w-full border p-2 mb-2 rounded"><input id="exAmt" value="${d.amount}" placeholder="金額" type="number" class="w-full border p-2 mb-2 rounded"><button onclick="saveExpense(${i})" class="w-full bg-fuji text-white py-2 rounded">儲存</button>`)};
+        window.saveExpense=(i)=>{const d={date:document.getElementById('exDate').value,name:document.getElementById('exName').value,amount:document.getElementById('exAmt').value};if(!d.name)return;const e=appData.wallet.expenses||[];if(i!==null)Object.assign(e[i],d);else{d.id='ex_'+Date.now();e.push(d);}appData.wallet.expenses=e;saveData();closeModal();if(currentTab==='wallet')renderWallet(document.getElementById('app-content'));};
+        window.deleteExpense=(i)=>{showConfirm("刪除？",()=>{appData.wallet.expenses.splice(i,1);saveData();renderWallet(document.getElementById('app-content'))})};
+        window.editExpense=(i)=>openExpenseModal(i);
+        window.saveMemo=(v)=>{appData.memo=v;saveData();};
+        window.deleteShopItem=(id)=>{const idx=appData.shopping.findIndex(i=>i.id===id);if(idx>-1){appData.shopping.splice(idx,1);saveData();renderShopping(document.getElementById('app-content'))}};
+        window.toggleBought=(id)=>{const item=appData.shopping.find(i=>i.id===id);if(item){item.bought=!item.bought;saveData();renderShopping(document.getElementById('app-content'))}};
+        window.openShopModal=()=>{showModal(`<h3 class="font-bold mb-3">新增商品</h3><input id="sName" placeholder="品名" class="w-full border p-2 mb-2 rounded"><input id="sLoc" placeholder="地點" class="w-full border p-2 mb-2 rounded"><label class="block w-full border-2 border-dashed p-2 text-center rounded mb-3"><i class="fa-solid fa-camera"></i> <input type="file" id="sFile" class="hidden" accept="image/*"></label><button onclick="saveShop()" class="w-full bg-sakura text-white py-2 rounded">加入</button>`)};
+        window.saveShop=()=>{const n=document.getElementById('sName').value,l=document.getElementById('sLoc').value,f=document.getElementById('sFile').files[0];if(!n)return;const save=(img)=>{appData.shopping.push({id:'s_'+Date.now(),name:n,loc:l,img:img,bought:false});saveData();closeModal();renderShopping(document.getElementById('app-content'))};if(f)processImage(f,save);else save(null);};
+        window.addListItem=()=>{showInput("新增清單項目","",v=>{appData.checklist.push({id:Date.now(),text:v,done:false});saveData();renderList(document.getElementById('app-content'))})};
+        window.deleteListItem=(x)=>{appData.checklist.splice(x,1);saveData();renderList(document.getElementById('app-content'))};
+        window.toggleCheck=(x)=>{appData.checklist[x].done=!appData.checklist[x].done;saveData();renderList(document.getElementById('app-content'))};
+        window.addPhotoLoc=()=>{showInput("新增打卡點","",v=>{appData.photos.push({id:'p_'+Date.now(),name:v,demo:null,userImg:null});saveData();renderPhoto(document.getElementById('app-content'))})};
+        window.deletePhotoLoc=(x)=>{appData.photos.splice(x,1);saveData();renderPhoto(document.getElementById('app-content'))};
+        window.uploadPhoto=(t,x,i)=>{if(i.files[0])processImage(i.files[0],b=>{appData.photos[x][t==='demo'?'demo':'userImg']=b;saveData();renderPhoto(document.getElementById('app-content'))})};
+
+        fetchWeatherData('urayasu');
+        switchTab('plan');
+    </script>
+</body>
+</html>
